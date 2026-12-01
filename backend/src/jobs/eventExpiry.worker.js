@@ -55,14 +55,14 @@ const warnUpcomingExpiries = async () => {
         subject: `"${event.title}" closes soon`,
         text:
           `Hi ${organizer.name},\n\n` +
-          `Your SnapShare event "${event.title}" closes on ${when}. After that, nobody can join or upload new photos.\n\n` +
+          `Your SnapShare event "${event.title}" closes on ${when}. After that the event becomes read-only: nobody can join, upload, like or buy, and only photos already purchased can still be downloaded.\n\n` +
           `Need more time? Open the event, go to Settings → Extend Event Duration.\n` +
           `Want a backup? Settings → Export all photos downloads everything as a ZIP.\n\n` +
           `${link}\n`,
         html:
           `<p>Hi ${organizer.name},</p>` +
           `<p>Your SnapShare event <strong>${event.title}</strong> closes on <strong>${when}</strong>. ` +
-          `After that, nobody can join or upload new photos.</p>` +
+          `After that the event becomes read-only: nobody can join, upload, like or buy, and only photos already purchased can still be downloaded.</p>` +
           `<ul><li>Need more time? Open the event → Settings → <em>Extend Event Duration</em>.</li>` +
           `<li>Want a backup? Settings → <em>Export all photos</em> downloads everything as a ZIP.</li></ul>` +
           `<p><a href="${link}">Open the event</a></p>`,

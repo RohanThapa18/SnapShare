@@ -50,8 +50,8 @@ export default function MySales() {
       setHasUpi(d.hasUpi);
       setPagination(d.pagination);
       setSales((prev) => (page === 1 ? d.sales : [...prev, ...d.sales]));
-    } catch {
-      toast.error("Couldn't load your sales");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Couldn't load your sales", { id: "sales-load-error" });
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -119,9 +119,8 @@ export default function MySales() {
                   <div className="text-right">
                     <p className="text-sm font-medium text-text">{rupees(s.amount)}</p>
                     <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        s.paidOut ? "bg-success/10 text-success" : "bg-accent/20 text-primary"
-                      }`}
+                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${s.paidOut ? "bg-success/10 text-success" : "bg-accent/20 text-primary"
+                        }`}
                     >
                       {s.paidOut ? "Paid out" : "Pending"}
                     </span>

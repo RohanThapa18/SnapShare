@@ -97,6 +97,8 @@ export default function EventDetails() {
   };
   const isOrganizer = viewerAccess.isOrganizer;
   const isPrimaryOrganizer = viewerAccess.isPrimaryOrganizer;
+  // An ended event is read-only: nothing can be done in it except downloading photos you bought
+  const isExpired = Boolean(event) && (event.status !== "ACTIVE" || new Date(event.expiryDate) < new Date());
   // organizers can delete any photo; everyone else only their own uploads
   const canDeletePhoto = (photo) => isOrganizer || String(photo.uploaderId) === String(user?._id);
   const [confirmState, setConfirmState] = useState(null);
@@ -659,7 +661,7 @@ export default function EventDetails() {
             role="tablist"
             className="inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-white/90 p-1.5 shadow-sm ring-1 ring-slate-200/70"
           >
-            {(isOrganizer ? [...TABS, "Reports"] : TABS).map((t) => {
+            {(isExpired ? ["Gallery", "Participants", "Photographers"] : isOrganizer ? [...TABS, "Reports"] : TABS).map((t) => {
               const TabIcon = TAB_ICONS[t];
               const selected = tab === t;
               return (
@@ -779,12 +781,13 @@ export default function EventDetails() {
                     variant={layout === "masonry" ? "masonry" : layout === "grid" ? "tile" : "fill"}
                     className={layout === "mosaic" ? mosaicSpan(i) : ""}
                     onOpen={() => setLightboxIndex(i)}
-                    onLike={handleLike}
-                    onFavourite={handleFavourite}
-                    onDownload={handleDownload}
-                    onBuy={handleBuy}
-                    onDelete={canDeletePhoto(photo) ? handleDeletePhoto : undefined}
-                    onReport={String(photo.uploaderId) === String(user?._id) ? undefined : setReportingPhoto}
+                    readOnly={isExpired}
+                    onLike={isExpired ? undefined : handleLike}
+                    onFavourite={isExpired ? undefined : handleFavourite}
+                    onDownload={!isExpired || (photo.isPaid && photo.purchased) ? handleDownload : undefined}
+                    onBuy={isExpired ? undefined : handleBuy}
+                    onDelete={!isExpired && canDeletePhoto(photo) ? handleDeletePhoto : undefined}
+                    onReport={isExpired || String(photo.uploaderId) === String(user?._id) ? undefined : setReportingPhoto}
                     downloading={downloadingId === photo._id}
                     liked={likedIds.has(photo._id)}
                     favourited={favouritedIds.has(photo._id)}
@@ -800,13 +803,13 @@ export default function EventDetails() {
                 onClose={() => setLightboxIndex(null)}
                 onNavigate={setLightboxIndex}
                 onDownload={handleDownload}
-                onLike={handleLike}
-                onFavourite={handleFavourite}
-                onDelete={handleDeletePhoto}
+                onLike={isExpired ? undefined : handleLike}
+                onFavourite={isExpired ? undefined : handleFavourite}
+                onDelete={isExpired ? undefined : handleDeletePhoto}
                 canDelete={canDeletePhoto}
-                onReport={setReportingPhoto}
+                canDownload={(p) => !isExpired || (p.isPaid && Number(p.price) > 0 && p.purchased)}
+                onReport={isExpired ? undefined : setReportingPhoto}
                 canReport={(p) => String(p.uploaderId) !== String(user?._id)}
-                downloadingId={downloadingId}
                 likedIds={likedIds}
                 favouritedIds={favouritedIds}
               />
@@ -869,118 +872,122 @@ export default function EventDetails() {
           <Modal title="Event Settings" size="lg" onClose={() => setShowSettings(false)}>
             <div className="space-y-6">
               <EventIdCard eventCode={event.eventCode} />
-              <CoverImageCard
-                eventId={eventId}
-                coverImageUrl={event.coverImageUrl}
-                onChange={(coverImageUrl) => setEvent((prev) => ({ ...prev, coverImageUrl }))}
-                onRequestConfirm={setConfirmState}
-              />
-              <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
-                <h3 className="font-medium mb-1 flex items-center gap-1.5">
-                  <KeyRound size={16} />
-                  Participant Passcode
-                </h3>
-                <p className="text-xs text-text-muted mb-4">
-                  Share this with people joining as regular participants. You can come back and view it here any time —
-                  it isn't only shown once anymore.
-                </p>
-                {passcodeLoading ? (
-                  <div className="skeleton h-11 w-full rounded-lg" />
-                ) : passcodeNeedsRegen ? (
-                  <div className="flex flex-col gap-2">
-                    <p className="text-xs text-error">
-                      This event's passcode was created before this feature existed and can't be recovered — generate a
-                      new one to enable viewing it going forward.
+              {!isExpired && (
+                <>
+                  <CoverImageCard
+                    eventId={eventId}
+                    coverImageUrl={event.coverImageUrl}
+                    onChange={(coverImageUrl) => setEvent((prev) => ({ ...prev, coverImageUrl }))}
+                    onRequestConfirm={setConfirmState}
+                  />
+                  <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
+                    <h3 className="font-medium mb-1 flex items-center gap-1.5">
+                      <KeyRound size={16} />
+                      Participant Passcode
+                    </h3>
+                    <p className="text-xs text-text-muted mb-4">
+                      Share this with people joining as regular participants. You can come back and view it here any time —
+                      it isn't only shown once anymore.
                     </p>
-                    <button
-                      onClick={handleRegeneratePasscode}
-                      disabled={regenerating}
-                      className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition w-fit"
-                    >
-                      {regenerating ? "Generating..." : "Generate New Passcode"}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 flex items-center justify-between bg-surface-sunken border border-border rounded-lg px-4 py-2.5 font-mono text-lg tracking-[0.3em] text-primary">
-                      {passcodeVisible ? passcode : "••••••"}
+                    {passcodeLoading ? (
+                      <div className="skeleton h-11 w-full rounded-lg" />
+                    ) : passcodeNeedsRegen ? (
+                      <div className="flex flex-col gap-2">
+                        <p className="text-xs text-error">
+                          This event's passcode was created before this feature existed and can't be recovered — generate a
+                          new one to enable viewing it going forward.
+                        </p>
+                        <button
+                          onClick={handleRegeneratePasscode}
+                          disabled={regenerating}
+                          className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition w-fit"
+                        >
+                          {regenerating ? "Generating..." : "Generate New Passcode"}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 flex items-center justify-between bg-surface-sunken border border-border rounded-lg px-4 py-2.5 font-mono text-lg tracking-[0.3em] text-primary">
+                          {passcodeVisible ? passcode : "••••••"}
+                          <button
+                            onClick={() => setPasscodeVisible((v) => !v)}
+                            className="text-text-muted hover:text-primary transition"
+                            aria-label={passcodeVisible ? "Hide passcode" : "Show passcode"}
+                          >
+                            {passcodeVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                        <button
+                          onClick={handleCopyPasscode}
+                          className="flex items-center justify-center w-10 h-10 rounded-lg border border-border hover:bg-surface-hover transition shrink-0"
+                          aria-label="Copy passcode"
+                        >
+                          {passcodeCopied ? <Check size={16} className="text-success" /> : <Copy size={16} />}
+                        </button>
+                      </div>
+                    )}
+                    {!passcodeLoading && !passcodeNeedsRegen && (
                       <button
-                        onClick={() => setPasscodeVisible((v) => !v)}
-                        className="text-text-muted hover:text-primary transition"
-                        aria-label={passcodeVisible ? "Hide passcode" : "Show passcode"}
+                        onClick={handleRegeneratePasscode}
+                        disabled={regenerating}
+                        className="text-xs text-text-muted hover:text-error transition mt-3"
                       >
-                        {passcodeVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {regenerating ? "Generating..." : "Generate a new passcode instead"}
                       </button>
-                    </div>
-                    <button
-                      onClick={handleCopyPasscode}
-                      className="flex items-center justify-center w-10 h-10 rounded-lg border border-border hover:bg-surface-hover transition shrink-0"
-                      aria-label="Copy passcode"
-                    >
-                      {passcodeCopied ? <Check size={16} className="text-success" /> : <Copy size={16} />}
-                    </button>
+                    )}
                   </div>
-                )}
-                {!passcodeLoading && !passcodeNeedsRegen && (
-                  <button
-                    onClick={handleRegeneratePasscode}
-                    disabled={regenerating}
-                    className="text-xs text-text-muted hover:text-error transition mt-3"
-                  >
-                    {regenerating ? "Generating..." : "Generate a new passcode instead"}
-                  </button>
-                )}
-              </div>
-              <PasscodeCard
-                title="Photographer Passcode"
-                description="A separate passcode for your official photographers. They enter it with the Event ID under Join as Photographer. Don't share it with regular participants."
-                fetchPasscode={() => eventService.getPhotographerPasscode(eventId)}
-                regeneratePasscode={() => eventService.regeneratePhotographerPasscode(eventId)}
-                onRequestConfirm={setConfirmState}
-              />
-              <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
-                <h3 className="font-medium mb-1">Participant QR Code</h3>
-                <p className="text-xs text-text-muted mb-4">Anyone who scans this joins as a regular participant.</p>
-                {!joinQr ? (
-                  <button onClick={loadQr} className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm">
-                    Generate QR
-                  </button>
-                ) : (
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="bg-white p-4 rounded-lg">
-                      <QRCodeSVG value={joinQr.joinUrl} size={160} />
-                    </div>
-                    <p className="text-xs text-text-muted break-all">{joinQr.joinUrl}</p>
+                  <PasscodeCard
+                    title="Photographer Passcode"
+                    description="A separate passcode for your official photographers. They enter it with the Event ID under Join as Photographer. Don't share it with regular participants."
+                    fetchPasscode={() => eventService.getPhotographerPasscode(eventId)}
+                    regeneratePasscode={() => eventService.regeneratePhotographerPasscode(eventId)}
+                    onRequestConfirm={setConfirmState}
+                  />
+                  <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
+                    <h3 className="font-medium mb-1">Participant QR Code</h3>
+                    <p className="text-xs text-text-muted mb-4">Anyone who scans this joins as a regular participant.</p>
+                    {!joinQr ? (
+                      <button onClick={loadQr} className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm">
+                        Generate QR
+                      </button>
+                    ) : (
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="bg-white p-4 rounded-lg">
+                          <QRCodeSVG value={joinQr.joinUrl} size={160} />
+                        </div>
+                        <p className="text-xs text-text-muted break-all">{joinQr.joinUrl}</p>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
-                <h3 className="font-medium mb-1 text-primary">Photographer QR Code</h3>
-                <p className="text-xs text-text-muted mb-4">
-                  A separate code — only share this with your official photographers. Scanning it assigns them as a
-                  photographer for this event (in addition to the organizer adding them by email in the Photographers
-                  tab).
-                </p>
-                {!photographerJoinQr ? (
-                  <button
-                    onClick={loadPhotographerQr}
-                    className="bg-accent hover:bg-accent/90 text-on-accent font-medium px-4 py-2 rounded-lg text-sm"
-                  >
-                    Generate Photographer QR
-                  </button>
-                ) : (
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="bg-white p-4 rounded-lg">
-                      <QRCodeSVG value={photographerJoinQr.joinUrl} size={160} />
-                    </div>
-                    <p className="text-xs text-text-muted break-all">{photographerJoinQr.joinUrl}</p>
+                  <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
+                    <h3 className="font-medium mb-1 text-primary">Photographer QR Code</h3>
+                    <p className="text-xs text-text-muted mb-4">
+                      A separate code — only share this with your official photographers. Scanning it assigns them as a
+                      photographer for this event (in addition to the organizer adding them by email in the Photographers
+                      tab).
+                    </p>
+                    {!photographerJoinQr ? (
+                      <button
+                        onClick={loadPhotographerQr}
+                        className="bg-accent hover:bg-accent/90 text-on-accent font-medium px-4 py-2 rounded-lg text-sm"
+                      >
+                        Generate Photographer QR
+                      </button>
+                    ) : (
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="bg-white p-4 rounded-lg">
+                          <QRCodeSVG value={photographerJoinQr.joinUrl} size={160} />
+                        </div>
+                        <p className="text-xs text-text-muted break-all">{photographerJoinQr.joinUrl}</p>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-
+                </>
+              )}
               <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
                 <h3 className="font-medium mb-1 flex items-center gap-1.5">
+
                   <CalendarClock size={16} />
                   Extend Event Duration
                 </h3>
@@ -1006,26 +1013,31 @@ export default function EventDetails() {
                   </button>
                 </form>
               </div>
+              {!isExpired && (
+                <>
+                  <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
+                    <h3 className="font-medium mb-1 flex items-center gap-1.5">
 
-              <div className="bg-surface border border-border rounded-xl p-6 shadow-card">
-                <h3 className="font-medium mb-1 flex items-center gap-1.5">
-                  <RefreshCw size={16} />
-                  Sync with Cloudinary
-                </h3>
-                <p className="text-xs text-text-muted mb-4">
-                  If a photo was deleted directly in your Cloudinary dashboard instead of through SnapShare, it can get
-                  stuck here pointing at a dead file. Run this to clean those up.
-                </p>
-                <button
-                  onClick={handleSync}
-                  disabled={syncing}
-                  className="flex items-center gap-1.5 bg-surface-hover hover:bg-secondary/40 disabled:opacity-50 text-primary px-4 py-2 rounded-lg text-sm transition"
-                >
-                  <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
-                  {syncing ? "Checking..." : "Sync Now"}
-                </button>
-              </div>
-              <ExportCard eventId={eventId} />
+                      <RefreshCw size={16} />
+                      Sync with Cloudinary
+                    </h3>
+                    <p className="text-xs text-text-muted mb-4">
+                      If a photo was deleted directly in your Cloudinary dashboard instead of through SnapShare, it can get
+                      stuck here pointing at a dead file. Run this to clean those up.
+                    </p>
+                    <button
+                      onClick={handleSync}
+                      disabled={syncing}
+                      className="flex items-center gap-1.5 bg-surface-hover hover:bg-secondary/40 disabled:opacity-50 text-primary px-4 py-2 rounded-lg text-sm transition"
+                    >
+                      <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
+                      {syncing ? "Checking..." : "Sync Now"}
+                    </button>
+                  </div>
+                  <ExportCard eventId={eventId} />
+                </>
+              )}
+
               <div className="bg-error/5 border border-error/30 rounded-xl p-6">
                 <h3 className="font-medium mb-1 text-error flex items-center gap-1.5">
                   <Trash2 size={16} />

@@ -27,6 +27,7 @@ export default function PhotoLightbox({
   onLike,
   onDelete,
   canDelete,
+  canDownload,
   onReport,
   canReport,
   onFavourite,
@@ -200,16 +201,16 @@ export default function PhotoLightbox({
             </button>
           )}
           {onDownload &&
-            (!photo.isPaid || Number(photo.price) <= 0 || photo.purchased) && (
-              <button
-                onClick={() => onDownload(photo)}
-                disabled={isDownloading}
-                className="flex items-center gap-1.5 text-white/90 hover:text-white transition text-sm disabled:opacity-60"
-                aria-label="Download photo"
-              >
-                {isDownloading ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
-                {isDownloading ? "Downloading…" : "Download"}
-              </button>
+            (!canDownload || canDownload(photo)) &&
+            (!photo.isPaid || Number(photo.price) <= 0 || photo.purchased) && (<button
+              onClick={() => onDownload(photo)}
+              disabled={isDownloading}
+              className="flex items-center gap-1.5 text-white/90 hover:text-white transition text-sm disabled:opacity-60"
+              aria-label="Download photo"
+            >
+              {isDownloading ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+              {isDownloading ? "Downloading…" : "Download"}
+            </button>
             )}
           {onReport && (!canReport || canReport(photo)) && (
             <button

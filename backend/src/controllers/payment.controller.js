@@ -348,14 +348,23 @@ export const getMyEarnings = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * GET /api/payments/sales: who bought this photographer's photos, plus totals.
+ * Self-contained: it defines its own helpers and looks the User model up by name,
+ * so it works no matter what else is imported at the top of this file.
+ */
 export const getMySales = asyncHandler(async (req, res) => {
+  const NET = { $subtract: ["$amountPaid", { $ifNull: ["$platformFee", 0] }] };
+  const IS_PAID_OUT = { $ne: [{ $ifNull: ["$payoutId", null] }, null] };
+  const UserModel = mongoose.model("User");
+
   const photographerId = new mongoose.Types.ObjectId(req.user.id);
   const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
 
   const [rows, total, totalsAgg, me] = await Promise.all([
     Purchase.find({ photographerId })
-      .sort({ purchasedAt: -1 })
+      .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .populate("userId", "name avatarUrl")
@@ -374,7 +383,7 @@ export const getMySales = asyncHandler(async (req, res) => {
         },
       },
     ]),
-    User.findById(req.user.id).select("upiId"),
+    UserModel.findById(req.user.id).select("upiId").lean(),
   ]);
 
   const t = totalsAgg[0] || { earned: 0, paidOut: 0, buyers: [] };
@@ -396,9 +405,9 @@ export const getMySales = asyncHandler(async (req, res) => {
         buyer: { name: s.userId?.name || "Deleted user", avatarUrl: s.userId?.avatarUrl || null },
         photoThumbnail: s.photoId?.thumbnailUrl || null,
         eventTitle: s.eventId?.title || "Event",
-        amount: (s.amountPaid - (s.platformFee || 0)) / 100, // what the photographer earns
+        amount: (s.amountPaid - (s.platformFee || 0)) / 100,
         paidOut: Boolean(s.payoutId),
-        purchasedAt: s.purchasedAt,
+        purchasedAt: s.purchasedAt || s.createdAt,
       })),
     },
   });
