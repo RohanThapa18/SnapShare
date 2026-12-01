@@ -17,6 +17,7 @@ import { enqueuePhotoForAiProcessing } from "../queues/aiProcessing.queue.js";
 import { AppError } from "../utils/AppError.js";
 import { ALBUM_TYPE } from "../constants/enums.js";
 import { isEventOrganizer } from "../utils/eventRoles.js";
+import { isEventClosed, EVENT_ENDED_MESSAGE } from "../middleware/eventStatus.js";
 
 const uploadOne = async (file, { eventId, uploaderId, album, isPaid, price }) => {
   const type = "authenticated";
@@ -238,31 +239,36 @@ export const updatePhotoMeta = asyncHandler(async (req, res) => {
 });
 
 /**
- * Serves the actual download. Free photos: anyone in the event can
- * download the optimized/original version. Paid photos: only after a
- * verified Purchase record exists — enforced here, not just hidden in UI.
+ * Serves the actual download.
+ *  - A photo you have PURCHASED can always be downloaded, even after the event
+ *    has ended and even if you've since left the event.
+ *  - Everything else (free photos, your own uploads as photographer/organizer)
+ *    only works while the event is still active.
+ *  - Paid photos you haven't bought need a verified Purchase: enforced here,
+ *    not just hidden in the UI.
  */
 export const downloadPhoto = asyncHandler(async (req, res) => {
   const photo = await Photo.findById(req.params.photoId);
   if (!photo) throw new AppError("Photo not found", 404, "PHOTO_NOT_FOUND");
 
-  const membership = await EventParticipant.findOne({ eventId: photo.eventId, userId: req.user.id });
-  if (!membership) {
-    throw new AppError("You must join this event before downloading its photos", 403, "NOT_EVENT_MEMBER");
-  }
+  const purchase = await Purchase.findOne({ userId: req.user.id, photoId: photo._id });
 
-  if (photo.isPaid) {
-    // The photographer who uploaded it, and the event organizer, don't pay for it.
-    const isUploader = photo.uploaderId.toString() === req.user.id;
-    let isOrganizer = false;
-    if (!isUploader) {
-      const event = await Event.findById(photo.eventId).select("organizerId");
-      isOrganizer = Boolean(event && event.organizerId.toString() === req.user.id);
+  if (!purchase) {
+    const event = await Event.findById(photo.eventId).select("organizerId status expiryDate");
+    if (!event || isEventClosed(event)) {
+      throw new AppError(EVENT_ENDED_MESSAGE, 403, "EVENT_EXPIRED");
     }
 
-    if (!isUploader && !isOrganizer) {
-      const purchase = await Purchase.findOne({ userId: req.user.id, photoId: photo._id });
-      if (!purchase) {
+    const membership = await EventParticipant.findOne({ eventId: photo.eventId, userId: req.user.id });
+    if (!membership) {
+      throw new AppError("You must join this event before downloading its photos", 403, "NOT_EVENT_MEMBER");
+    }
+
+    if (photo.isPaid) {
+      // The photographer who uploaded it, and the event organizer, don't pay for it.
+      const isUploader = photo.uploaderId.toString() === req.user.id;
+      const isOrganizer = event.organizerId.toString() === req.user.id;
+      if (!isUploader && !isOrganizer) {
         throw new AppError("Purchase this photo to download the full-resolution version", 402, "NOT_PURCHASED");
       }
     }

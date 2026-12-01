@@ -8,7 +8,6 @@ import { createOrderSchema, verifyPaymentSchema, upiSchema, markPaidSchema } fro
 
 const router = Router();
 
-// Webhook: signature-authenticated (not JWT), so it MUST be registered before requireAuth
 router.post("/webhook", paymentController.razorpayWebhook);
 
 router.use(requireAuth);
@@ -20,6 +19,7 @@ router.post("/create-order", paymentLimiter, validate(createOrderSchema), paymen
 router.post("/verify", paymentLimiter, validate(verifyPaymentSchema), paymentController.verifyPayment);
 router.get("/purchases", paymentController.listMyPurchases);
 router.get("/earnings", paymentController.getMyEarnings);
+router.get("/sales", paymentController.getMySales);
 router.get("/status/:orderId", statusLimiter, paymentController.getPaymentStatus);
 router.get("/sales", paymentController.getMySales);
 

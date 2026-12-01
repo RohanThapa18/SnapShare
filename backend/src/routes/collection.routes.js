@@ -3,7 +3,6 @@ import * as collectionController from "../controllers/collection.controller.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireEventParticipant } from "../middleware/membership.js";
 
-// Mounted at /api/events/:id/my-photos
 const router = Router({ mergeParams: true });
 
 router.use(requireAuth, requireEventParticipant);

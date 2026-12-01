@@ -12,6 +12,7 @@ export default function PhotoCard({
   onBuy,
   onDelete,
   onReport,
+  readOnly = false,
   liked,
   favourited,
   downloading,
@@ -120,7 +121,7 @@ export default function PhotoCard({
             </button>
           )}
 
-          {locked ? (
+          {locked && readOnly ? null : locked ? (
             <button
               onClick={() => onBuy?.(photo)}
               className="h-8 rounded-full bg-accent px-3.5 text-xs font-semibold text-on-accent shadow-md transition hover:bg-accent-hover active:scale-95"

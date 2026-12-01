@@ -2,12 +2,6 @@ import { Router } from "express";
 import mongoose from "mongoose";
 
 const router = Router();
-
-/**
- * GET /api/health
- * Simple liveness + DB connectivity check. Used to confirm the backend
- * is running and successfully connected to MongoDB Atlas.
- */
 router.get("/", (req, res) => {
   const dbStates = ["disconnected", "connected", "connecting", "disconnecting"];
 

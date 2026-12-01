@@ -51,17 +51,20 @@ router.get("/:id/photographer-passcode", requireEventOwner, eventController.getP
 
 router.post(
   "/:id/photographer-passcode/regenerate",
+  requireActiveEvent,
   requireEventOwner,
   eventController.regeneratePhotographerPasscode
 );
 router.get("/:id/reports", requireEventOwner, reportController.listEventReports);
 router.post(
   "/:id/reports/photos/:photoId/resolve",
+  requireActiveEvent,
   requireEventOwner,
   validate(resolveReportSchema),
   reportController.resolvePhotoReports
 );
 router.get("/:id/export", exportLimiter, requireEventOwner, exportController.exportEventPhotos);
+
 router.post("/:id/join", joinLimiter, requireActiveEvent, validate(joinEventSchema), eventController.joinEvent);
 // Any authenticated user can create an event.
 router.post(
@@ -89,6 +92,7 @@ router.get("/:id/passcode", requireEventOwner, eventController.getEventPasscode)
 
 router.post(
   "/:id/passcode/regenerate",
+  requireActiveEvent,
   requireEventOwner,
   eventController.regenerateEventPasscode
 );
@@ -100,9 +104,8 @@ router.put(
   eventController.updateEvent
 );
 
-router.put("/:id/cover", requireEventOwner, uploadCoverImage, eventController.updateEventCover);
-
-router.delete("/:id/cover", requireEventOwner, eventController.removeEventCover);
+router.put("/:id/cover", requireActiveEvent, requireEventOwner, uploadCoverImage, eventController.updateEventCover);
+router.delete("/:id/cover", requireActiveEvent, requireEventOwner, eventController.removeEventCover);
 
 router.delete("/:id", requireEventPrimaryOwner, eventController.deleteEvent);
 
@@ -110,13 +113,13 @@ router.get("/:id/participants", requireEventParticipant, eventController.getPart
 
 router.delete(
   "/:id/participants/:userId",
+  requireActiveEvent,
   requireEventOwner,
   eventController.removeParticipant
 );
 
-router.post("/:id/organizers/:userId", requireEventOwner, eventController.addCoOrganizer);
-router.delete("/:id/organizers/:userId", requireEventPrimaryOwner, eventController.removeCoOrganizer);
-
+router.post("/:id/organizers/:userId", requireActiveEvent, requireEventOwner, eventController.addCoOrganizer);
+router.delete("/:id/organizers/:userId", requireActiveEvent, requireEventPrimaryOwner, eventController.removeCoOrganizer);
 router.post(
   "/:id/join",
   joinLimiter,

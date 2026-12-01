@@ -14,7 +14,6 @@ import { uploadAvatar } from "../middleware/upload.js";
 
 const router = Router();
 
-// Tighter rate limit on auth endpoints specifically — brute force protection
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: process.env.NODE_ENV === "production" ? 30 : 1000,
@@ -22,7 +21,7 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: "Too many attempts, please try again later", code: "RATE_LIMITED" },
 });
-// Deleting an account is irreversible and needs the password, so keep guessing slow
+
 const deleteAccountLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,

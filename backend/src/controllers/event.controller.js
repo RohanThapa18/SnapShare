@@ -26,6 +26,7 @@ import { encryptPasscode, decryptPasscode } from "../utils/passcodeCipher.js";
 import { EVENT_STATUS, ALBUM_TYPE } from "../constants/enums.js";
 import { expireOverdueEvents } from "../utils/expireOverdueEvents.js";
 import { generateEventCode } from "../utils/eventCode.js";
+import { isEventClosed } from "../middleware/eventStatus.js";
 const PASSCODE_SALT_ROUNDS = 10;
 
 const generatePasscode = () => {
@@ -295,7 +296,13 @@ export const updateEvent = asyncHandler(async (req, res) => {
   ["title", "description", "date", "location", "expiryDate"].forEach((field) => {
     if (req.body[field] !== undefined) updates[field] = req.body[field];
   });
-
+  // An ended event is read-only: the only edit still allowed is extending it (which re-opens it)
+  if (Object.keys(updates).some((key) => key !== "expiryDate")) {
+    const current = await Event.findById(req.params.id).select("status expiryDate");
+    if (current && isEventClosed(current)) {
+      throw new AppError("This event has ended. Extend it first to edit its details.", 403, "EVENT_EXPIRED");
+    }
+  }
   if (updates.expiryDate || updates.date) {
     const existing = await Event.findById(req.params.id).select("date expiryDate status");
     if (!existing) throw new AppError("Event not found", 404, "EVENT_NOT_FOUND");
